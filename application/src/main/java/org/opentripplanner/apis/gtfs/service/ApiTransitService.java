@@ -5,13 +5,16 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.opentripplanner.model.TripTimeOnDate;
 import org.opentripplanner.model.plan.Leg;
+import org.opentripplanner.model.plan.leg.FrequencyTransitLeg;
 import org.opentripplanner.transit.model.network.TripPattern;
 import org.opentripplanner.transit.model.site.StopLocation;
 import org.opentripplanner.transit.service.ArrivalDeparture;
 import org.opentripplanner.transit.service.TransitService;
+import org.opentripplanner.utils.time.ServiceDateUtils;
 
 /**
  * A service for methods that are use case-specific to the GTFS GraphQL API.
@@ -69,6 +72,29 @@ public class ApiTransitService {
    */
   public List<TripTimeOnDate> findStopCalls(Leg leg) {
     if (leg.isTransitLeg()) {
+      // Special logic for frequency-based legs
+      if (leg instanceof FrequencyTransitLeg frequencyLeg) {
+        // Create a shifted copy of TripTimes using the headway as the offset
+        var tripTimes = frequencyLeg.tripTimes();
+        var shiftedTimes = tripTimes.withAdjustedTimes(Duration.ofSeconds(frequencyLeg.headway()));
+
+        var pattern = frequencyLeg.tripPattern();
+        var serviceDate = frequencyLeg.serviceDate();
+        var midnight = ServiceDateUtils.asStartOfService(
+          serviceDate,
+          transitService.getTimeZone()
+        ).toInstant();
+
+        // Build the list of TripTimeOnDates for this leg
+        return IntStream.rangeClosed(
+          frequencyLeg.boardStopPosInPattern(),
+          frequencyLeg.alightStopPosInPattern()
+        )
+          .mapToObj(i -> new TripTimeOnDate(shiftedTimes, i, pattern, serviceDate, midnight))
+          .toList();
+      }
+
+      // Handle standard, timetable-based legs
       var calls = transitService
         .findTripTimesOnDate(leg.trip(), leg.serviceDate())
         .orElseThrow(() ->
