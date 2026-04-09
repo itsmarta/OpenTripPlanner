@@ -11,11 +11,9 @@ import org.opentripplanner.routing.fares.FareService;
 
 public class AtlantaFareServiceFactory extends DefaultFareServiceFactory {
 
-  protected Map<FeedScopedId, FareRuleSet> regularFareRules = new HashMap<>();
-
   @Override
   public FareService makeFareService() {
-    return new AtlantaFareService(regularFareRules.values());
+    return new AtlantaFareService();
   }
 
   /**
@@ -23,7 +21,7 @@ public class AtlantaFareServiceFactory extends DefaultFareServiceFactory {
    */
   @Override
   public void processGtfs(FareRulesData fareRuleService) {
-    fillFareRules(fareRuleService.fareAttributes(), fareRuleService.fareRules(), regularFareRules);
+    // No feed processing at the moment; fares are hardcoded into the main calculator.
   }
 
   /**
